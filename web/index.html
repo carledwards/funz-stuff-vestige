@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vestige</title>
+<meta name="description" content="A first-person shooter on an old ship, for your browser or your terminal. The crew is gone. The computer is not.">
+<meta property="og:title" content="Vestige">
+<meta property="og:description" content="A first-person shooter on an old ship, for your browser or your terminal. The crew is gone. The computer is not.">
+<meta property="og:url" content="https://carledwards.github.io/funz-stuff-vestige/">
+<meta property="og:image" content="https://carledwards.github.io/funz-stuff-vestige/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23061a14'/%3E%3Cpath d='M3 4l5 8 5-8' fill='none' stroke='%2378f0aa' stroke-width='2.4'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
+    background: #0b0e16; color: #a5aabc; overflow: hidden;
+    font: 13px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  #play { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: none; }
+  main { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; overflow: hidden; touch-action: none; }
+  canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #status { position: absolute; padding: 1em; text-align: center; }
+  #status[hidden] { display: none; }
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; padding: 6px 14px; }
+  a { color: #ffd048; }
+  .touch { display: none; }
+  @media (pointer: coarse) { .touch { display: revert; } .keys { display: none; } }
+  #sizes button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 4px; padding: 0 7px; cursor: pointer; }
+  #sizes button:hover { color: #ebebe1; }
+  #sizes button[aria-pressed=true] { color: #ffd048; border-color: #39435c; }
+  /* Phone controls: buttons in one corner, and a stick in the other that jumps to
+     wherever the thumb lands. Upright they get a console of their own below the
+     picture; sideways they float over its ends. .swap trades the sides. */
+  .pad, #stick, #swap, #pause, #console { display: none; }
+  @media (pointer: coarse) {
+    footer { display: none; } /* a link near the buttons gets hit by accident */
+    .pad {
+      display: grid; grid-template-columns: 108px 58px; gap: 14px; align-items: center; justify-items: center;
+      position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: calc(12px + env(safe-area-inset-left));
+      pointer-events: none;
+    }
+    .swap .pad { left: auto; right: calc(12px + env(safe-area-inset-right)); direction: rtl; }
+    .resting #swap, body:not(.resting) #pause, #stick { display: block; }
+    #stick:not(.on) { opacity: 0.8; } /* waiting, but plainly still there */
+  }
+  @media (pointer: coarse) and (orientation: portrait) {
+    main { place-items: end center; }
+    #console { display: block; height: calc(226px + env(safe-area-inset-bottom)); background: #181c28; border-top: 2px solid #3a4256; }
+  }
+  .pad button, #swap, #pause {
+    font: inherit; color: #f4f4ec; background: #141b2b99; border: 2px solid #ffffff59; border-radius: 50%;
+    padding: 0; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .pad button { position: relative; pointer-events: auto; width: 74px; height: 74px; }
+  .pad .small { width: 58px; height: 58px; }
+  .pad .fire { width: 108px; height: 108px; font-size: 17px; font-weight: bold; }
+  .pad button.on { background: #ffd048b3; color: #141b2b; }
+  /* A near miss still counts. */
+  .pad button::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+  .pad .fire::after { inset: -6px -6px -18px -12px; }
+  #swap, #pause { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(34px + env(safe-area-inset-top)); width: 46px; height: 46px; font-size: 20px; }
+  #stick {
+    position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none;
+    font-size: 12px; font-weight: bold; color: #ffffffb3; text-shadow: 0 1px 2px #000;
+  }
+  #stick .ring, #stick .knob { position: absolute; border-radius: 50%; }
+  #stick .ring { inset: -58px; border: 2px solid #ffffff73; background: #141b2b33; }
+  #stick .knob { inset: -20px; background: #ffffff59; }
+  #stick.on .ring { border-color: #ffd048; }
+</style>
+</head>
+<body>
+<div id="play">
+  <main>
+    <canvas id="screen" data-grid="64 20 150 50" data-stick></canvas>
+    <div id="status">loading…</div>
+  </main>
+  <div id="console"></div>
+</div>
+<nav class="pad" aria-label="Controls">
+  <button data-key="c">jump</button>
+  <button data-key="g" class="small">nade</button>
+  <button data-key=" " class="fire">FIRE</button>
+  <button data-key="x" class="small">gun</button>
+</nav>
+<div id="stick" aria-hidden="true"><div class="ring"></div><div class="knob"></div></div>
+<button id="swap" aria-label="Swap the controls left and right">⇄</button>
+<button id="pause" aria-label="Pause">II</button>
+<footer>
+  <span class="keys">Keyboard, mouse or both. Click the picture for mouse look: click fires, right-click throws, Esc lets go</span>
+  <span class="keys" id="sizes" role="group" aria-label="Screen size">
+    <button data-size="80x24" aria-pressed="false">80x24</button>
+    <button data-size="100x30" aria-pressed="true">100x30</button>
+    <button data-size="120x40" aria-pressed="false">120x40</button>
+    <button data-size="max" aria-pressed="false">Max</button>
+  </span>
+  <span>Also runs in your terminal: <a href="https://github.com/carledwards/funz-stuff-vestige">source on GitHub</a></span>
+</footer>
+<script src="wasm_exec.js"></script>
+<script src="term.js"></script>
+</body>
+</html>

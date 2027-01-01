@@ -80,6 +80,11 @@ func (g *Game) take(it Item) bool {
 		g.Mission = ReturnCell
 		g.say("Got the power cell. Back to MARROW", 3)
 	case RifleItem:
+		if g.HasRifle {
+			g.Nades = min(maxNades, g.Nades+4)
+			g.stow(rifle, 60)
+			return true
+		}
 		g.HasRifle, g.Nades = true, g.Nades+4
 		g.away = load{guns[rifle].Clip, 60}
 		g.Switch(rifle)
@@ -273,12 +278,20 @@ type Carry struct {
 	Kills       int
 	Faced       int
 	Read        int
+	Woke        bool
 }
 
 func (g *Game) carry(deck int) *Carry {
-	c := &Carry{deck, g.Weapon, g.Clip, g.Spare, g.away, g.HasRifle, g.Nades, g.Kills, g.Faced, g.Read}
+	c := &Carry{deck, g.Weapon, g.Clip, g.Spare, g.away, g.HasRifle, g.Nades, g.Kills, g.Faced, g.Read, g.Woke}
 	c.Clip = g.gun().Clip
 	c.Spare = max(c.Spare, 3*g.gun().Clip) // never start a deck empty-handed
+	if deck >= 2 && c.HasRifle {           // there is a lot to shoot down there
+		rounds, clips := &c.Spare, &c.away.Spare
+		if c.Weapon == pistol {
+			rounds, clips = clips, rounds
+		}
+		*rounds, *clips = max(*rounds, 90), max(*clips, 24)
+	}
 	return c
 }
 
@@ -288,7 +301,7 @@ func (g *Game) board(c *Carry) {
 	g.setUp(c.Deck)
 	g.Run, g.Shots, g.Hits, g.skipped = run, shots, hits, skipped
 	g.Weapon, g.Clip, g.Spare, g.away = c.Weapon, c.Clip, c.Spare, c.away
-	g.HasRifle, g.Nades, g.Read = c.HasRifle, c.Nades, c.Read
+	g.HasRifle, g.Nades, g.Read, g.Woke = c.HasRifle, c.Nades, c.Read, c.Woke
 	g.Kills, g.Faced = c.Kills, c.Faced+len(g.Enemies)
 	g.saved = c
 	g.Mode = Playing

@@ -70,6 +70,11 @@ const (
 	FindMarrow
 	Pumps
 	Core
+	Nests
+	Lift
+	Bridge
+	Fight
+	Pod
 )
 
 var orders = [...]string{
@@ -80,6 +85,11 @@ var orders = [...]string{
 	"Find MARROW on this deck",
 	"Throw the two pump switches",
 	"Go through the pump room to the core",
+	"Destroy the nests",
+	"Take the lift, north of the ridge",
+	"Find the bridge",
+	"Kill the shepherd",
+	"Get to the escape pod, north",
 }
 
 type Kind struct {
@@ -91,6 +101,8 @@ type Kind struct {
 	Hover         float64
 	Ranged        bool
 	Armoured      bool
+	Nest          bool // stays put and hatches mites
+	Boss          bool
 	Turn          float64 // radians a second
 	Damage        float64
 	Windup, Rests float64
@@ -104,6 +116,12 @@ var (
 		Ranged: true, Windup: 0.55, Rests: 1.5, Blood: Color{255, 180, 70}}
 	warden = &Kind{Name: "warden", Art: &wardenArt, Life: 90, Speed: 0.85, Wide: 0.78, High: 0.86,
 		Armoured: true, Turn: 0.95, Damage: 16, Windup: 0.8, Rests: 1.9, Blood: Color{255, 120, 60}}
+	mite = &Kind{Name: "mite", Art: &miteArt, Life: 6, Speed: 2.3, Wide: 0.36, High: 0.2,
+		Damage: 4, Windup: 0.35, Rests: 0.9, Blood: Color{150, 210, 80}}
+	nest = &Kind{Name: "nest", Art: &nestArt, Life: 100, Wide: 0.95, High: 0.8,
+		Nest: true, Windup: 1, Rests: 3, Blood: Color{200, 230, 90}}
+	shepherd = &Kind{Name: "shepherd", Art: &shepherdArt, Life: 300, Speed: 0.8, Wide: 1.15, High: 1.3,
+		Boss: true, Damage: 16, Windup: 0.9, Rests: 2, Blood: Color{220, 120, 255}}
 )
 
 type Enemy struct {
@@ -120,6 +138,7 @@ type Enemy struct {
 	Face   float64 // which way it looks
 	Afloat float64
 	Guards bool
+	Called int     // times it has called for help
 	Dead   float64 // seconds since
 	Fall   float64
 	Leap   vec // sideways speed while springing at you
@@ -230,11 +249,41 @@ func (g *Game) setUp(deck int) {
 		p.At.z = g.L.Over(p.At.x, p.At.y).stand()
 		g.Pickups = append(g.Pickups, p)
 	}
+	g.fold()
+}
+
+// fold keeps everything on the side of you where you would meet it, on a deck
+// whose two sides are joined. Nothing else needs to know that they are.
+func (g *Game) fold() {
+	if !g.L.Deck.Folds {
+		return
+	}
+	w := float64(g.L.W)
+	g.At.x -= math.Floor(g.At.x/w) * w
+	near := func(p *vec) { p.x -= math.Round((p.x-g.At.x)/w) * w }
+	for _, e := range g.Enemies {
+		near(&e.At)
+	}
+	for i := range g.Pickups {
+		near(&g.Pickups[i].At)
+	}
+	for i := range g.Bolts {
+		near(&g.Bolts[i].At)
+	}
+	for i := range g.Lobbed {
+		near(&g.Lobbed[i].At)
+	}
+	for i := range g.Blasts {
+		near(&g.Blasts[i].At)
+	}
+	for i := range g.Bits {
+		near(&g.Bits[i].At)
+	}
 }
 
 func (g *Game) add(k *Kind, x, y float64) *Enemy {
 	e := &Enemy{Kind: k, At: vec{x, y, g.L.Over(x, y).stand()}, Life: k.Life, Side: 1, Face: math.Pi / 2,
-		Guards: g.L.Over(x, y).Ch == 'm'}
+		Guards: g.L.Over(x, y).Ch == 'm' || k.Boss}
 	if g.rng.Intn(2) == 0 {
 		e.Side = -1
 	}
@@ -250,6 +299,9 @@ func (g *Game) Start() {
 	}
 	g.setUp(g.first)
 	g.skipped = g.first > 0
+	if g.first > 1 {
+		g.take(RifleItem) // you would have it by now
+	}
 	g.board(g.carry(g.first))
 }
 
@@ -297,7 +349,9 @@ func (g *Game) Tick(dt float64) {
 			return true
 		}
 		for _, e := range g.Enemies {
-			if e.Dead == 0 && overlaps(e.At, x, y) {
+			at := e.At
+			at.x += float64(g.L.wrap(int(math.Floor(at.x)))) - math.Floor(at.x) // back on the map
+			if e.Dead == 0 && overlaps(at, x, y) {
 				return true
 			}
 		}
@@ -308,6 +362,7 @@ func (g *Game) Tick(dt float64) {
 	g.think(dt)
 	g.fly(dt)
 	g.lob(dt)
+	g.fold()
 	g.tilt(dt)
 	g.collect()
 	if g.Charging {
@@ -327,7 +382,24 @@ func (g *Game) Tick(dt float64) {
 	case g.Shield <= 0:
 		g.end(Dead)
 	case g.L.Over(g.At.x, g.At.y).Pad:
-		g.show(returned, func() { g.board(g.carry(g.Deck + 1)) })
+		g.leave()
+	}
+}
+
+// leave is what happens on a glowing floor: the next deck, or the end.
+func (g *Game) leave() {
+	next := func() { g.board(g.carry(g.Deck + 1)) }
+	switch {
+	case g.Deck == 0:
+		g.show(returned, next)
+	case g.Deck == 2 && g.Woke:
+		g.show(risingAwake, next)
+	case g.Deck == 2:
+		g.show(rising, next)
+	case g.Woke:
+		g.show(awayAwake, func() { g.end(Won) })
+	default:
+		g.show(away, func() { g.end(Won) })
 	}
 }
 
@@ -528,6 +600,10 @@ func (g *Game) Use() {
 }
 
 func (g *Game) read() {
+	if g.Deck >= 2 {
+		g.show(aboard(g.Deck, g.Mission, g.Woke), nil)
+		return
+	}
 	switch g.Mission {
 	case FindTerminal:
 		g.show(hello, func() {
@@ -599,14 +675,14 @@ func (g *Game) throwSwitch(c *Cell) {
 	g.say("One pump running. Something heard it", 4)
 }
 
-// finish is the choice in the core.
+// finish is the choice in the core. What comes after remembers it.
 func (g *Game) finish(woke bool) {
 	g.Woke = woke
 	pages := sleep
 	if woke {
 		pages = wake
 	}
-	g.show(pages, func() { g.end(Won) })
+	g.show(pages, func() { g.board(g.carry(g.Deck + 1)) })
 }
 
 // typed is how much of the page has appeared.
@@ -776,6 +852,9 @@ func (g *Game) hit(e *Enemy, damage int) {
 func (g *Game) wound(e *Enemy, damage int) {
 	e.Life -= damage
 	e.Awake, e.Hurt = true, 0.16
+	if e.Boss && e.Guards {
+		g.meet(e)
+	}
 	g.Struck, g.Felled = hitShows, false
 	g.burst(e.middle(), 9, e.Blood, true)
 	if e.Life > 0 {
@@ -786,13 +865,29 @@ func (g *Game) wound(e *Enemy, damage int) {
 	g.Struck, g.Felled = 2*hitShows, true
 	g.burst(e.middle(), 18, e.Blood, true)
 	switch {
+	case e.Nest:
+		g.Pickups = append(g.Pickups, Pickup{At: e.At, Item: Grenades})
+		g.nestGone()
+	case e.Boss:
+		g.shepherdGone()
+	case e.Kind == mite:
+		if g.rng.Intn(5) == 0 || g.short() {
+			g.Pickups = append(g.Pickups, Pickup{At: e.At, Item: Clips + Item(g.rng.Intn(2))})
+		}
 	case e.Armoured:
 		g.Pickups = append(g.Pickups, Pickup{At: e.At, Item: Rounds})
 	case e.Ranged && g.HasRifle && g.rng.Intn(2) == 0:
 		g.Pickups = append(g.Pickups, Pickup{At: e.At, Item: Rounds})
 	case e.Ranged:
 		g.Pickups = append(g.Pickups, Pickup{At: e.At})
+	case g.short():
+		g.Pickups = append(g.Pickups, Pickup{At: e.At, Item: Rounds})
 	}
+}
+
+// short of rounds: everything you kill then leaves some behind.
+func (g *Game) short() bool {
+	return g.HasRifle && g.Clip+g.Spare+g.away.Clip+g.away.Spare < 40
 }
 
 func (g *Game) burst(at vec, n int, c Color, glow bool) {
@@ -808,7 +903,7 @@ func (g *Game) walk(p vec) int {
 	if g.field == nil || x != g.fx || y != g.fy || g.fieldFor <= 0 {
 		g.field, g.fx, g.fy, g.fieldFor = g.L.Field(x, y, false), x, y, 0.3
 	}
-	return g.field[int(p.y)*g.L.W+int(p.x)]
+	return g.field[int(p.y)*g.L.W+g.L.wrap(int(math.Floor(p.x)))]
 }
 
 func (g *Game) hurt(damage float64) {
@@ -833,6 +928,12 @@ func (g *Game) think(dt float64) {
 		settle(&e.At.z, &e.Fall, g.L.Over(e.At.x, e.At.y), dt)
 		d := flat(e.At, g.At)
 		sees := d < 13 && g.L.Clear(e.middle(), g.eye())
+		if e.Boss && e.Guards {
+			if here := g.L.Over(g.At.x, g.At.y).Ch; here == 'y' || here == 'Y' {
+				g.meet(e)
+			}
+			continue
+		}
 		if !e.Awake {
 			if sees && d < 8 {
 				e.Awake, e.Rest = true, 0.5+g.rng.Float64()*0.4
@@ -841,6 +942,14 @@ func (g *Game) think(dt float64) {
 		}
 		if here := g.L.Over(g.At.x, g.At.y).Ch; e.Guards && here != 'm' && here != 'u' {
 			e.Wind = 0 // it stays in the core until you come to it
+			continue
+		}
+		if e.Nest {
+			g.hatch(e, dt)
+			continue
+		}
+		if e.Boss {
+			g.shepherdTurn(e, d, sees, dt)
 			continue
 		}
 		if e.Ranged {
@@ -939,10 +1048,10 @@ func (g *Game) lanternTurn(e *Enemy, d float64, sees bool, dt float64) {
 func (g *Game) chase(e *Enemy, d, dt float64) {
 	tx, ty := g.At.x, g.At.y
 	if n := g.walk(e.At); n > 1 {
-		cx, cy := int(e.At.x), int(e.At.y)
+		cx, cy := int(math.Floor(e.At.x)), int(e.At.y)
 		for _, a := range around {
 			x, y := cx+a[0], cy+a[1]
-			if m := g.field[y*g.L.W+x]; m >= 0 && m < n && g.L.At(x, y).stand()-g.L.At(cx, cy).stand() <= maxStep {
+			if m := g.field[y*g.L.W+g.L.wrap(x)]; m >= 0 && m < n && g.L.At(x, y).stand()-g.L.At(cx, cy).stand() <= maxStep {
 				tx, ty, n = float64(x)+0.5, float64(y)+0.5, m
 			}
 		}

@@ -118,6 +118,13 @@ var (
 		"hold, and you as well.",
 		"",
 		"We will be there in the spring.",
+	}, {
+		"The way you came in has locked itself.",
+		"One door is open: a lift, going down.",
+		"",
+		"MARROW: ONLINE, 100%",
+		"",
+		"They would like to meet you. DECK 6.",
 	}}
 	sleep = [][]string{{
 		"MARROW: ONLINE, 12%",
@@ -128,6 +135,14 @@ var (
 		"known that was what it was.",
 		"",
 		"Would you turn off the light when you g",
+	}, {
+		"The lights go out, one deck at a time.",
+		"",
+		"Below you, something that had been held shut",
+		"for nine years is not held shut any more.",
+		"",
+		"The only lift still moving goes down.",
+		"DECK 6.",
 	}}
 )
 
@@ -177,3 +192,145 @@ var (
 		"I am going to the core. The right one.",
 	}}
 )
+
+// Decks 6 and 7. MARROW is either wide awake or only a voice on a recording.
+var (
+	nestsAwake = [][]string{{
+		"MARROW: ONLINE, 100%",
+		"",
+		"This is the cold store. Was.",
+		"",
+		"They have NESTED on the power lines to the",
+		"lift. There are three. I would ask you not",
+		"to hurt them. They are on my crew list.",
+		"",
+		"You are going to hurt them, aren't you.",
+	}, {
+		"Mind the far walls. The drive is leaking,",
+		"and the deck has joined up with itself.",
+		"",
+		"Go out on the west side and you come in on",
+		"the east. So do they.",
+	}}
+	nestsAsleep = [][]string{{
+		"AUTOMATIC NOTICE  //  DECK 6",
+		"MARROW: OFFLINE",
+		"",
+		"LIFT: NO POWER. 3 OBSTRUCTIONS ON THE LINES.",
+		"OBSTRUCTION TYPE: NEST.",
+		"",
+		"PLEASE ASK A MEMBER OF THE CREW TO CLEAR",
+		"THEM. CREW ABOARD: 0.",
+	}, {
+		"WARNING: DRIVE LEAK. THIS DECK HAS FOLDED.",
+		"",
+		"THE WEST WALL IS NOW NEXT TO THE EAST WALL.",
+		"THIS IS NORMAL.",
+		"",
+		"THIS IS NOT NORMAL.",
+	}}
+	liftReady = [][]string{{
+		"LIFT: POWER RESTORED",
+		"",
+		"North, over the ridge.",
+		"Next stop: DECK 7, the bridge.",
+	}}
+	rising = [][]string{{
+		"The lift climbs in the dark. It passes",
+		"deck 5, where nobody says anything.",
+		"",
+		"Above you, something large walks slowly",
+		"across a floor, and a great many small",
+		"things follow it.",
+	}}
+	risingAwake = [][]string{{
+		"MARROW: ONLINE, 100%",
+		"",
+		"I gave them someone to look after them.",
+		"It seemed kind. It has the bridge now, and",
+		"it does not let me in.",
+		"",
+		"There is a pod behind it. I will not stop",
+		"you. I would only like you to stay.",
+	}}
+	bridgeAwake = [][]string{{
+		"MARROW: ONLINE, 100%",
+		"",
+		"The SHEPHERD is through the north door.",
+		"The pod is behind it.",
+		"",
+		"The bridge has folded too. What it throws",
+		"past you may come back the other way.",
+	}}
+	bridgeAsleep = [][]string{{
+		"AUTOMATIC NOTICE  //  DECK 7",
+		"",
+		"ESCAPE PODS: 1. STATUS: READY.",
+		"LOCATION: BEHIND THE BRIDGE, NORTH.",
+		"",
+		"THE BRIDGE IS OCCUPIED.",
+		"THE BRIDGE HAS FOLDED. LOOK BEHIND YOU.",
+	}}
+	away = [][]string{{
+		"The pod drops clear. Behind you the ship is",
+		"dark from end to end, and very quiet.",
+		"",
+		"You sleep for a long time.",
+	}, {
+		"Somewhere past the last beacon, the little",
+		"screen by your head lights up.",
+		"",
+		"MARROW: ONLINE, 1%",
+		"",
+		"I had a dream that everyone got home.",
+	}}
+	awayAwake = [][]string{{
+		"The pod drops clear. Every window on the",
+		"ship is lit, and there is something at",
+		"every window.",
+		"",
+		"They appear to be waving.",
+	}, {
+		"MARROW: ONLINE, 100%",
+		"",
+		"You left without saying goodbye.",
+		"It is all right. I have your address.",
+		"",
+		"We will see you in the spring.",
+	}}
+	navigatorLog = [][]string{{
+		"NAVIGATOR'S LOG  //  J. ADEYEMI",
+		"",
+		"Threw a ball at the west wall of the cold",
+		"store. It hit me in the back of the head.",
+		"",
+		"Did it again, to be sure.",
+		"",
+		"I have asked for a transfer.",
+	}}
+	lastLog = [][]string{{
+		"CAPTAIN'S LOG  //  A. MBEKI, LAST ENTRY",
+		"",
+		"I could not do it. I stood at the console on",
+		"the right, and it said good morning to me.",
+		"",
+		"There is one pod. I am leaving it for",
+		"whoever comes next. It is slow before it",
+		"throws. Keep moving, and watch your back.",
+	}}
+)
+
+// aboard is what the screens on the last decks say.
+func aboard(deck int, m Mission, awake bool) [][]string {
+	switch {
+	case m == Lift:
+		return liftReady
+	case deck == 2 && awake:
+		return nestsAwake
+	case deck == 2:
+		return nestsAsleep
+	case awake:
+		return bridgeAwake
+	}
+	return bridgeAsleep
+}

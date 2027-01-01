@@ -17,7 +17,7 @@ awake, and it would like a favour. Written in Go and drawn with half-block pixel
 Needs Go 1.22 or later.
 
     go run .            # from the beginning
-    go run . -deck 5    # straight to the second deck
+    go run . -deck 6    # straight to a later deck, up to 7
 
 | Key | |
 |---|---|
@@ -39,6 +39,9 @@ Needs Go 1.22 or later.
 - **Lanterns** glow white before they fire. Step aside, or hit them first.
 - **Jump** to clear a skitter's bite or get onto a low crate. Skitters can leap too.
 - **Wardens** are armoured in front. Get behind them while they aim, or use a grenade.
+- **Nests** keep hatching while you are near. Ignore the mites and go for the nest.
+- **Glowing purple frames** mean the ship has folded: go out on one side of the deck and
+  you come in on the other. So does everything else, shots included.
 - **Crew logs** glow amber on the walls. They are worth reading before the end.
 - Reaching a new deck is a checkpoint.
 - Shots wake whatever can hear them.
@@ -57,7 +60,7 @@ mouse go and pauses. Pick a screen size below the picture. X swaps guns.
 On a phone, push the stick up to walk and sideways to turn, and tap the picture to
 use doors and screens. The ⇄ button swaps the sides.
 
-Add `?deck=5` to the address to start on the second deck.
+Add `?deck=6` to the address to start on a later deck, up to 7.
 
 To build and try the page yourself:
 
@@ -70,7 +73,8 @@ Every push to `main` runs the tests and publishes the page.
 
 A deck is a grid of cells, each with its own floor and ceiling height, which is also
 how doors, lifts and water work. `level.go` has the rules and deck 4, `decks.go` has
-deck 5 and who is where, and `arms.go` has the weapons and the wardens. `render.go` walks one ray per column
+the other decks and who is where, `arms.go` has the weapons and the wardens, and
+`late.go` has the nests and what is on the bridge. `render.go` walks one ray per column
 through that grid from near to far. `textures.go` works out every surface as it is
 drawn, and `story.go` is what the computer says.
 

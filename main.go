@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -45,7 +46,7 @@ func key(name string) string {
 }
 
 func main() {
-	deck := flag.Int("deck", 4, "the deck to start on, 4 or 5")
+	deck := flag.Int("deck", 4, "the deck to start on, 4 to 7")
 	flag.Parse()
 	if *deck < 4 || *deck-4 >= len(decks) || flag.NArg() > 0 {
 		flag.Usage()
@@ -293,7 +294,7 @@ func draw(s tcell.Screen, cv *Canvas, g *Game) {
 		} else if g.skipped {
 			best = "start from deck 4 to set a time"
 		}
-		title, how := "YOU GOT OUT", "The shuttle does not turn around."
+		title, how := "YOU GOT OUT", "The pod does not turn around."
 		if g.Woke {
 			title, how = "EVERYONE IS GOING HOME", "MARROW steers for Earth, with the hold full."
 		}
@@ -318,7 +319,17 @@ func (g *Game) order() string {
 	if g.Deck == 1 && !g.HasRifle {
 		return "Get the rifle: the gold door, where you landed"
 	}
+	if g.Mission == Nests {
+		return "Destroy the nests: " + strconv.Itoa(g.left(nest)) + " left"
+	}
 	return orders[g.Mission]
+}
+
+func plural(n int, what string) string {
+	if n == 1 {
+		return "1 " + what
+	}
+	return strconv.Itoa(n) + " " + what + "s"
 }
 
 // low reports the last quarter of a magazine.
@@ -383,6 +394,18 @@ func drawHUD(s tcell.Screen, ox, y, w int, st tcell.Style, g *Game) {
 	}
 	if g.Mode != Title {
 		text(s, left, y+1, "> "+g.order(), st.Foreground(rgb(colGreen)))
+		for _, e := range g.Enemies {
+			if !e.Boss || g.Mission != Fight {
+				continue
+			}
+			for i := 0; i < 12; i++ { // how much of it is left
+				c := dim
+				if i*e.Kind.Life < e.Life*12 {
+					c = st.Foreground(rgb(colRed))
+				}
+				s.SetContent(left+20+i, y+1, '▌', noExtras, c)
+			}
+		}
 	}
 }
 

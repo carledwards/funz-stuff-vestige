@@ -156,6 +156,12 @@ func (cv *Canvas) column(l *Level, px int) {
 			u = cv.at.x + dx*far
 		}
 		far = max(far, 0.001)
+		if far > 50 { // a folded deck can go on for ever
+			for ; top <= bottom; top++ {
+				cv.depth[top*cv.W+px], cv.Pix[top*cv.W+px] = far, colDark
+			}
+			return
+		}
 		u -= math.Floor(u)
 		// The floor and ceiling of the cell we are crossing.
 		if ground := cur.surface(); cv.at.z > ground {
@@ -200,6 +206,8 @@ func (cv *Canvas) column(l *Level, px int) {
 				tex = texReactor
 			case 'W', 'Z':
 				tex = texConsole
+			case 'O':
+				tex = texWindow
 			}
 			for ; top <= bottom; top++ {
 				wall(top, tex)
@@ -267,6 +275,12 @@ func (cv *Canvas) sprites(g *Game) {
 			b.at.z += math.Sin(g.Time*2+e.At.x)*0.03 + 0.02
 			b.art = e.Art[int(g.Time*3+e.At.x)%2]
 			b.bright = e.Wind / e.Windup
+		} else if e.Nest {
+			b.art = e.Art[int(g.Time*2+e.At.y)%2]
+			b.wide *= 1 + 0.03*math.Sin(g.Time*3)
+			b.bright = e.Wind / e.Windup * 0.4
+		} else if e.Boss {
+			b.bright = e.Wind / e.Windup * 0.6
 		} else if e.Wind > 0 {
 			b.at.z += 0.12 * math.Sin(e.Wind/e.Windup*math.Pi)
 			b.bright = 0.3
@@ -309,6 +323,13 @@ func (cv *Canvas) sprites(g *Game) {
 			b.art, b.wide = nadesArt, 0.32
 		}
 		all = append(all, b)
+	}
+	if g.L.Deck.Folds { // the long way round, too
+		w := float64(g.L.W)
+		for _, b := range all {
+			b.at.x += math.Copysign(w, cv.at.x-b.at.x)
+			all = append(all, b)
+		}
 	}
 	for i := range all {
 		all[i].depth, _ = cv.toView(all[i].at)

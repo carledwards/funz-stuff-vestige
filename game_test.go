@@ -66,10 +66,10 @@ func TestTheDecksAreSound(t *testing.T) {
 			}
 			for x := range row {
 				c := g.L.At(x, y)
-				if c.Solid && !strings.ContainsRune("#TSIVWZR", rune(c.Ch)) {
+				if c.Solid && !strings.ContainsRune("#TSIVWZRO", rune(c.Ch)) {
 					t.Errorf("%s: no style for %q at %d,%d", d.Name, c.Ch, x, y)
 				}
-				if !c.Solid && (x == 0 || y == 0 || x == g.L.W-1 || y == g.L.H-1) {
+				if !c.Solid && !(d.Folds && !g.L.At(g.L.W-1-x, y).Solid && y > 0 && y < g.L.H-1) && (x == 0 || y == 0 || x == g.L.W-1 || y == g.L.H-1) {
 					t.Errorf("%s: the hull is open at %d,%d", d.Name, x, y)
 				}
 				if strings.ContainsRune("TSIVWZ", rune(c.Ch)) && !walkable(x-1, y) && !walkable(x+1, y) && !walkable(x, y-1) && !walkable(x, y+1) {
@@ -87,7 +87,7 @@ func TestTheDecksAreSound(t *testing.T) {
 			}
 		}
 		for _, p := range g.Pickups {
-			if !walkable(int(p.At.x), int(p.At.y)) {
+			if !walkable(g.L.wrap(int(math.Floor(p.At.x))), int(p.At.y)) {
 				t.Errorf("%s: nobody can reach the pickup at %.1f,%.1f", d.Name, p.At.x, p.At.y)
 			}
 		}
@@ -223,6 +223,21 @@ func TestBothEndings(t *testing.T) {
 	for x, woke := range map[float64]bool{13.5: true, 17.5: false} {
 		g := onDeck5(x, 1.3, north)
 		g.Use()
+		for i := 0; i < 5 && g.Mode == Reading; i++ {
+			g.PageFor = 1e6
+			g.Next()
+		}
+		if g.Mode != Playing || g.Deck != 2 || g.Woke != woke || !g.HasRifle && g.left(nest) != 3 {
+			t.Fatalf("console at %.1f: mode %d, deck %d, woke %v", x, g.Mode, g.Deck, g.Woke)
+		}
+		g.board(g.carry(3))
+		g.L.Unlock('X')
+		g.Enemies = nil
+		g.At = vec{15.5, 2.5, 0}
+		ticks(g, 1)
+		if last := g.Pages[len(g.Pages)-1][0]; strings.Contains(last, "100%") != woke {
+			t.Errorf("console at %.1f ends with %q", x, last)
+		}
 		for i := 0; i < 5 && g.Mode == Reading; i++ {
 			g.PageFor = 1e6
 			g.Next()
@@ -628,8 +643,9 @@ func (b *bot) step(tx, ty int) {
 		handleKey(g, Key{Cmd: CmdGrenade})
 	}
 	if foe != nil && b.seen > b.slow {
-		b.hold(CmdForward, false)
-		b.hold(CmdBack, flat(foe.At, g.At) < 1.6)
+		empty := g.Clip+g.Spare+g.away.Clip+g.away.Spare == 0 // fists, then
+		b.hold(CmdForward, empty && flat(foe.At, g.At) > 0.8)
+		b.hold(CmdBack, !empty && flat(foe.At, g.At) < 1.6)
 		b.face(foe.At.x, foe.At.y)
 		b.hold(CmdFire, g.inSights(30) == foe)
 		return
@@ -646,7 +662,7 @@ func (b *bot) step(tx, ty int) {
 		if to.stand()-from.stand() > maxStep && to.Ch != 'L' && from.Ch != 'L' {
 			continue // too high to climb
 		}
-		if n := far[(y+a[1])*g.L.W+x+a[0]]; n >= 0 && n < far[y*g.L.W+x] {
+		if n := far[(y+a[1])*g.L.W+g.L.wrap(x+a[0])]; n >= 0 && n < far[y*g.L.W+x] {
 			gx, gy = float64(x+a[0])+0.5, float64(y+a[1])+0.5
 			break
 		}
@@ -665,6 +681,19 @@ func (b *bot) goal() (x, y int, face float64, use bool) {
 		if g.Deck == 1 {
 			panels[0].x, panels[0].y, panels[0].face = 19, 19, south
 			panels[1].x, panels[1].y, panels[1].face = 23, 8, east
+		}
+		if g.Deck > 1 {
+			panels = panels[:0]
+			for i, c := range g.L.Cells {
+				for n, a := range around {
+					if x, y := i%g.L.W, i/g.L.W; c.Ch == 'S' && !g.L.At(x-a[0], y-a[1]).Solid {
+						panels = append(panels, struct {
+							x, y int
+							face float64
+						}{g.L.wrap(x - a[0]), y - a[1], []float64{east, west, south, north}[n]})
+					}
+				}
+			}
 		}
 		far, best := g.L.Field(int(g.At.x), int(g.At.y), false), 1<<30
 		for _, p := range panels {
@@ -693,6 +722,19 @@ func (b *bot) goal() (x, y int, face float64, use bool) {
 		return 28, 19, south, true
 	case Core:
 		return 17, 1, north, true
+	case Nests:
+		far, best := g.L.Field(int(g.At.x), int(g.At.y), false), 1<<30
+		for _, e := range g.Enemies {
+			ex, ey := g.L.wrap(int(math.Floor(e.At.x))), int(e.At.y)
+			if n := far[ey*g.L.W+ex]; e.Nest && e.Dead == 0 && n >= 0 && n < best {
+				x, y, best = ex, ey, n
+			}
+		}
+		return x, y, 0, false
+	case Lift, Pod:
+		return 15, 1, 0, false
+	case Bridge, Fight:
+		return 15, 11, 0, false
 	}
 	return 16, 1, north, true
 }
@@ -728,7 +770,7 @@ func (b *bot) play(secs int, immortal bool) *Game {
 
 func TestTheStoryCanBeFinished(t *testing.T) {
 	for seed := int64(1); seed <= 4; seed++ {
-		g := (&bot{g: NewGame(seed), slow: 0.25}).play(400, true)
+		g := (&bot{g: NewGame(seed), slow: 0.25}).play(700, true)
 		if g.Mode != Won || g.Woke {
 			t.Errorf("seed %d: stuck on deck %d at %.1f, %.1f (height %.2f) trying to: %s", seed, g.Deck+4, g.At.x, g.At.y, g.At.z, orders[g.Mission])
 		}

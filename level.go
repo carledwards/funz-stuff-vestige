@@ -47,6 +47,8 @@ const (
 	texCore
 	texQuarters
 	texConsole
+	texIce
+	texWindow
 )
 
 type Style struct {
@@ -91,6 +93,12 @@ var (
 		'v': {Floor: -0.4, Ceil: 0.45, Wall: texPipes, Light: Color{0.45, 0.5, 0.4}},
 		'n': {Floor: -0.2, Ceil: 0.65, Wall: texPipes, Light: Color{0.45, 0.5, 0.4}},
 		'm': {Floor: -0.9, Ceil: 0.9, Wall: texCore, Light: Color{0.8, 0.6, 1.15}},
+		'f': {Floor: 0, Ceil: 1.5, Wall: texIce, Light: Color{0.62, 0.85, 1.15}},
+		'i': {Floor: 0.25, Ceil: 1.5, Wall: texIce, Riser: texIce, Light: Color{0.6, 0.85, 1.1}},
+		'j': {Floor: 0.5, Ceil: 1.5, Wall: texIce, Riser: texIce, Light: Color{0.6, 0.9, 1.05}},
+		't': {Floor: 0, Ceil: 1.2, Wall: texCore, Light: Color{1, 0.6, 1.3}}, // where the ship folds
+		'y': {Floor: 0, Ceil: 2.4, Wall: texPanel, Light: Color{0.6, 0.62, 0.95}},
+		'Y': {Floor: 0.3, Ceil: 2.4, Wall: texPanel, Riser: texCore, Light: Color{0.95, 0.6, 0.85}},
 		'D': {Floor: 0, Ceil: doorHeight, Wall: texPanel, Light: Color{0.7, 0.7, 0.75}},
 	}
 )
@@ -209,9 +217,19 @@ func (l *Level) Where(c *Cell) (x, y int) {
 	return -1, -1
 }
 
+// wrap brings a column back onto the map. On a deck that folds, its two sides
+// are joined: what goes out on one comes in on the other.
+func (l *Level) wrap(x int) int {
+	if l.Deck.Folds {
+		return ((x % l.W) + l.W) % l.W
+	}
+	return x
+}
+
 var outside = &Cell{Ch: '#', Solid: true}
 
 func (l *Level) At(x, y int) *Cell {
+	x = l.wrap(x)
 	if x < 0 || y < 0 || x >= l.W || y >= l.H {
 		return outside
 	}
@@ -309,7 +327,7 @@ func (l *Level) Field(tx, ty int, throughLocked bool) []int {
 		queue = queue[1:]
 		to := l.At(at[0], at[1])
 		for _, d := range around {
-			x, y := at[0]+d[0], at[1]+d[1]
+			x, y := l.wrap(at[0]+d[0]), at[1]+d[1]
 			from := l.At(x, y)
 			if from.Solid || far[y*l.W+x] >= 0 || from.Door != nil && from.Door.Locked && !throughLocked {
 				continue

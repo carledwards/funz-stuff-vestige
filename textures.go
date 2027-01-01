@@ -142,6 +142,27 @@ func wallTex(tex Tex, u, h, z float64, c *Cell, t, now float64) (Color, float64)
 			}
 			return Color{34, 34, 40}, 0
 		}
+	case texIce:
+		plain := Color{150, 176, 196}
+		col := plain
+		switch {
+		case h < 0.1+0.16*noise(int(u*7), 2): // frost has crept up
+			return Color{226, 240, 250}, 0.15
+		case math.Abs(u-0.5) < 0.02 || u < 0.03 || math.Abs(frac(z*2)-0.05) < 0.05:
+			col = plain.mul(0.6)
+		case noise(int(u*12), int(z*12)) > 0.82:
+			col = Color{205, 226, 240}
+		}
+		return soften(col, plain, t), 0
+	case texWindow:
+		if h > 0.25 && h < 2 && u > 0.04 && u < 0.96 {
+			n := noise(int(u*26)+int(z*26)*31, 5)
+			if n > 0.965 {
+				return colWhite.mul(0.5 + 0.5*frac(n*977)), 1
+			}
+			return Color{8, 10, 28}.add(Color{34, 10, 48}.mul(max(0, math.Sin(u*3+z*2)))), 1
+		}
+		return Color{96, 98, 124}, 0
 	case texConsole: // MARROW is on the left, and that one is awake
 		if h > 0.15 && h < 1.2 && u > 0.1 && u < 0.9 {
 			if h < 0.22 || h > 1.13 || u < 0.17 || u > 0.83 {

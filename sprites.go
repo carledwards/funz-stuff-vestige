@@ -15,6 +15,26 @@ var palette = map[byte]Color{
 	'c': {40, 190, 230}, 'C': {170, 245, 255}, 'y': {230, 180, 60}, 'Y': {255, 226, 130},
 }
 
+// mirror makes a picture from its left half.
+func mirror(half ...string) *Sprite {
+	var rows []string
+	for _, l := range half {
+		r := []byte(l)
+		for i := len(l) - 1; i >= 0; i-- {
+			r = append(r, l[i])
+		}
+		rows = append(rows, string(r))
+	}
+	return art(rows...)
+}
+
+var shepherdHalf = []string{
+	"........kkk", ".......kPPP", "......kPpkk", "......kpkrr", "......kpkrr", "......kPpkk",
+	"...kkkkPPPP", "..kPPPPppkk", ".kPPPPpkkoo", ".kPPPpkkoOO", "kPPPkpkoOWW", "kPPk.pkoOWW",
+	"kPk..ppkoOO", "kPk..pPpkoo", "kPk..pPPpkk", "rPk..kPPPpp", ".k...kpPPPp", ".....kpPPpP",
+	"....kppPPpP", "....kpPPpPP", "...kppPpPPp", "...kkkkkkkk",
+}
+
 // glowing colours are as bright in the dark.
 var glowing = map[byte]bool{'r': true, 'o': true, 'O': true, 'W': true, 'c': true, 'C': true, 'Y': true}
 
@@ -40,7 +60,28 @@ var (
 		"k.k...wwww...k.k",
 		"..k..........k..",
 	)}
-	lanternArt = [2]*Sprite{art(
+	miteArt = [2]*Sprite{art(
+		"k..mMMm..k",
+		".kmMrrMmk.",
+		"k.mMMMMm.k",
+		".k.mwwm.k.",
+		"k..k..k..k",
+	), art(
+		".k.mMMm.k.",
+		"k.mMrrMm.k",
+		".kmMMMMmk.",
+		"k..mwwm..k",
+		".k.k..k.k.",
+	)}
+	nestArt = [2]*Sprite{mirror(
+		"......kk", "....kkmm", "...kmMMm", "..kmMwwM", "..kMwOOw", ".kmMwOOw",
+		".kMmMwwM", ".kMwwMMm", "kmMwOwMm", "kmMwwMmM", "kkmMMmmM", "k.kkkkkk",
+	), mirror(
+		"......kk", "....kkMm", "...kmMMM", "..kmMwwM", "..kMwWOw", ".kmMwOWw",
+		".kMMMwwM", ".kMwwMmm", "kmMwWwMm", "kmMwwMMM", "kkmMMmmM", "k.kkkkkk",
+	)}
+	shepherdArt = [2]*Sprite{mirror(shepherdHalf...), mirror(shepherdHalf...)}
+	lanternArt  = [2]*Sprite{art(
 		"....pppp....",
 		"..ppPPPPpp..",
 		".pPPPPPPPPp.",

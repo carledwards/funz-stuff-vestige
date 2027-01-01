@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 // Deck is one level: its map, who is waiting there and what is lying about.
 type Deck struct {
 	Name     string
@@ -11,6 +13,7 @@ type Deck struct {
 	Cast     []Part
 	Supplies []Pickup
 	Logs     map[[2]int][][]string // by the wall they are on
+	Folds    bool                  // its west and east sides are joined
 }
 
 type Part struct {
@@ -61,7 +64,97 @@ var decks = []*Deck{{
 		{At: vec{11.5, 3.5, 0}, Item: Rounds}, {At: vec{19.5, 3.5, 0}, Item: Grenades},
 	},
 	Logs: map[[2]int][][]string{{13, 26}: pilotLog, {2, 12}: engineerLog, {25, 12}: captainLog},
+}, {
+	Name:    "DECK 6",
+	Map:     deck6,
+	Start:   vec{16.5, 18.5, 0},
+	Angle:   -math.Pi / 2,
+	Mission: Nests,
+	Hello:   "DECK 6. Something is hatching",
+	Folds:   true,
+	Cast: []Part{
+		{nest, 15.5, 7.5}, {skitter, 13.5, 11.5}, {lantern, 18.5, 9.5}, // the ridge
+		{nest, 2.5, 12.5}, {skitter, 6.5, 6.5}, {lantern, 2.5, 5.5}, {skitter, 7.5, 13.5}, // the west store
+		{nest, 29.5, 6.5}, {warden, 26.5, 12.5}, {lantern, 29.5, 13.5}, {skitter, 24.5, 5.5}, // the east store
+	},
+	Supplies: []Pickup{
+		{At: vec{18.5, 18.5, 0}, Item: RifleItem}, {At: vec{13.5, 19.5, 0}, Item: Grenades}, {At: vec{19.5, 16.5, 0}, Item: Rounds},
+		{At: vec{12.5, 14.5, 0}}, {At: vec{19.5, 5.5, 0}, Item: Rounds},
+		{At: vec{5.5, 14.5, 0}, Item: Rounds}, {At: vec{1.5, 7.5, 0}, Item: Grenades}, {At: vec{8.5, 5.5, 0}},
+		{At: vec{30.5, 11.5, 0}, Item: Rounds}, {At: vec{23.5, 13.5, 0}, Item: Grenades}, {At: vec{30.5, 5.5, 0}},
+	},
+	Logs: map[[2]int][][]string{{26, 15}: navigatorLog},
+}, {
+	Name:    "DECK 7",
+	Map:     deck7,
+	Start:   vec{15.5, 19.5, 0},
+	Angle:   -math.Pi / 2,
+	Mission: Bridge,
+	Hello:   "DECK 7. The bridge is north",
+	Folds:   true,
+	Cast: []Part{
+		{skitter, 11.5, 16.5}, {skitter, 20.5, 15.5}, {lantern, 13.5, 15.5}, // the landing
+		{warden, 5.5, 15.5}, {skitter, 7.5, 17.5}, // the cabins
+		{lantern, 27.5, 16.5}, {skitter, 24.5, 17.5}, {lantern, 28.5, 15.5},
+		{shepherd, 15.5, 8.5},
+	},
+	Supplies: []Pickup{
+		{At: vec{11.5, 20.5, 0}, Item: Rounds}, {At: vec{20.5, 20.5, 0}, Item: Grenades},
+		{At: vec{3.5, 15.5, 0}, Item: Grenades}, {At: vec{3.5, 16.5, 0}, Item: Rounds}, {At: vec{29.5, 17.5, 0}, Item: Rounds}, {At: vec{28.5, 17.5, 0}},
+		{At: vec{1.5, 4.5, 0}, Item: Rounds}, {At: vec{30.5, 4.5, 0}, Item: Grenades},
+		{At: vec{1.5, 12.5, 0}, Item: Grenades}, {At: vec{30.5, 12.5, 0}, Item: Rounds}, {At: vec{15.5, 4.5, 0}},
+	},
+	Logs: map[[2]int][][]string{{4, 18}: lastLog},
 }}
+
+var deck6 = []string{
+	"################################",
+	"##############zzzz##############",
+	"##############zzzz##############",
+	"##############xxxx##############",
+	"###############X################",
+	"#ffffffff###ffffffff###ffffffff#",
+	"#ffffffff###iiiiiiii###ffffffff#",
+	"#ff##ffff###jjjjjjjj###ffff##ff#",
+	"#ff##ffff###iiiiiiii###ffff##ff#",
+	"tffffffffDccffffffffccDfffffffft",
+	"#ffffffff###ff####ff###ffffffff#",
+	"#ff##ffff###ffS##Sff###ffff##ff#",
+	"#ff##ffff###ff####ff###ffff##ff#",
+	"#ffffffff###ffffffff###ffffffff#",
+	"#ffffffff###ffffffff###ffffffff#",
+	"####n###########D#########I#####",
+	"####v########aaaaaaa############",
+	"####vvvvvvvvnaaaaaaaT###########",
+	"#############aaaaaaa############",
+	"#############aaaaaaa############",
+	"################################",
+}
+
+var deck7 = []string{
+	"################################",
+	"##############zzz###############",
+	"##############zzz###############",
+	"#OOOOOOOO######X######OOOOOOOOO#",
+	"#yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy#",
+	"yyyyyy##yyyyyyyyyyyyyyyy##yyyyyy",
+	"yyyyyy##yyyyyyyyyyyyyyyy##yyyyyy",
+	"OyyyyyyyyyyyyYYYYYYyyyyyyyyyyyyO",
+	"SyyyyyyyyyyyyYYYYYYyyyyyyyyyyyyS",
+	"OyyyyyyyyyyyyYYYYYYyyyyyyyyyyyyO",
+	"yyyyyy##yyyyyyyyyyyyyyyy##yyyyyy",
+	"yyyyyy##yyyyyyyyyyyyyyyy##yyyyyy",
+	"#yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy#",
+	"#####n#########D#########n######",
+	"#####n#########c#########n######",
+	"###qqqqqq#cccccccccccc#qqqqqqq##",
+	"###qqqqqqDccccccccccccDqqqqqqq##",
+	"###qqqqqq#cccc####cccc#qqqqqqq##",
+	"####I#####aaaaaaaaaaaaT#########",
+	"##########aaaaaaaaaaaaS#########",
+	"##########aaaaaaaaaaaa##########",
+	"################################",
+}
 
 var deck5 = []string{
 	"#############W###Z##############",

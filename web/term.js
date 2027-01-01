@@ -121,7 +121,9 @@
   function placeHint() {
     if (!stick || stick.classList.contains('on')) return;
     const left = document.body.classList.contains('swap');
-    drawStick(left ? 90 : innerWidth - 90, innerHeight - 130, 0, 0);
+    // The page's own size: the window's shrinks when Safari zooms in.
+    const { offsetWidth: w, offsetHeight: h } = document.body;
+    drawStick(left ? 90 : w - 90, h - 130, 0, 0);
   }
   if (swap) {
     try { document.body.classList.toggle('swap', localStorage.getItem('side') === 'right'); } catch { /* storage is off */ }
@@ -233,6 +235,36 @@
     b.addEventListener('pointerdown', send(true));
     for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, send(false));
     b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // ---- phones: no accidental zoom, and a way to fill the screen
+  if (touch) {
+    // Safari zooms on quick taps and on two thumbs at once, whatever the page's
+    // styles say, unless the touches themselves are refused. Once zoomed they
+    // are let through, so that a pinch can undo it.
+    const view = window.visualViewport;
+    const zoomed = () => !!view && view.scale > 1.02;
+    const refuse = (e) => { if (!zoomed() && e.cancelable) e.preventDefault(); };
+    const clicks = (e) => e.target.closest && e.target.closest('#swap, #pause, #full, a'); // these need their click
+    document.addEventListener('touchstart', (e) => { if (!clicks(e)) refuse(e); }, { passive: false });
+    document.addEventListener('touchend', (e) => { if (!clicks(e)) refuse(e); }, { passive: false });
+    for (const t of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, refuse, { passive: false });
+    if (view) view.addEventListener('resize', () => document.documentElement.classList.toggle('zoomed', zoomed()));
+
+    const full = document.getElementById('full');
+    const installed = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+    if (full && !installed) {
+      const can = document.fullscreenEnabled;
+      const iOS = 'standalone' in navigator;
+      full.textContent = can ? 'Full screen' : 'Full screen: Share, then Add to Home Screen';
+      full.hidden = !can && !iOS;
+      full.addEventListener('click', () => {
+        if (!can) full.hidden = true; // read it, and out of the way
+        else if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+        full.blur();
+      });
+    }
   }
 
   // ---- size picker, remembered between visits

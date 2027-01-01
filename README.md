@@ -33,7 +33,8 @@ Needs Go 1.22 or later.
 | P or esc | pause; then Q quits |
 
 - **The circle** is a motion sensor. Up is ahead, and it only shows what moves.
-- **The crosshair turns red** when a shot will hit. Height looks after itself.
+- **The crosshair turns red** when a shot will hit, and the view tilts up or down to
+  the target. Height looks after itself.
 - **Blue wall panels** recharge your shield. Stand at one and press E.
 - **Lanterns** glow white before they fire. Step aside, or hit them first.
 - **Jump** to clear a skitter's bite or get onto a low crate. Skitters can leap too.

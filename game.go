@@ -29,9 +29,15 @@ const (
 	shotDamage   = 10
 	punchDamage  = 14
 	punchReach   = 1.0
-	aimHelp      = 0.035  // radians either side
-	aimHelpTouch = 0.08   // a thumb is less exact
-	lookSpeed    = 0.0024 // radians a pixel of mouse
+	aimHelp      = 0.035 // radians either side
+	aimHelpTouch = 0.08  // a thumb is less exact
+
+	// The view tilts to what the sights are on. It changes nothing about the shot.
+	tiltMost  = 0.35   // the steepest, as rise over distance
+	tiltTo    = 6.0    // how quickly it gets there
+	tiltBack  = 3.0    // and back to level
+	tiltHold  = 0.4    // seconds it waits before levelling, so that it never bobs
+	lookSpeed = 0.0024 // radians a pixel of mouse
 
 	biteHeight = 0.36 // jump higher than this and teeth miss
 	boltSpeed  = 4.6
@@ -165,6 +171,8 @@ type Game struct {
 	Reload   float64
 	Flash    float64
 	Kick     float64
+	Tilt     float64 // how far up or down we are looking
+	tiltFor  float64 // until it starts to level
 	Punch    float64
 	Struck   float64 // time left to show that a shot landed
 	Felled   bool    // and that it was the last one needed
@@ -300,6 +308,7 @@ func (g *Game) Tick(dt float64) {
 	g.think(dt)
 	g.fly(dt)
 	g.lob(dt)
+	g.tilt(dt)
 	g.collect()
 	if g.Charging {
 		if !g.atStation() || g.Shield >= 100 {
@@ -645,6 +654,21 @@ func (g *Game) StartReload() {
 	if g.Reload <= 0 && g.Clip < g.gun().Clip && g.Spare > 0 {
 		g.Reload = g.gun().Reload
 	}
+}
+
+// tilt looks up or down at whatever a shot would hit, and levels off after.
+func (g *Game) tilt(dt float64) {
+	want, rate := 0.0, tiltBack
+	if e := g.inSights(30); e != nil {
+		eye, at := g.eye(), e.middle()
+		want, rate = (at.z-eye.z)/max(0.5, flat(at, eye)), tiltTo
+		want = max(-tiltMost, min(tiltMost, want))
+		g.tiltFor = tiltHold
+	} else if g.tiltFor > 0 {
+		g.tiltFor -= dt
+		return
+	}
+	g.Tilt += (want - g.Tilt) * min(1, rate*dt)
 }
 
 // inSights finds the nearest enemy you are pointing at. Height looks after itself.

@@ -28,6 +28,7 @@ type Canvas struct {
 	depth []float64
 	focal float64
 	mid   float64 // the horizon
+	sight float64 // the row the gun points at
 	at    vec     // the camera
 	fx    float64
 	fy    float64
@@ -47,9 +48,12 @@ func (cv *Canvas) Resize(w, h int) {
 func (cv *Canvas) Draw(g *Game) {
 	cv.at = g.eye()
 	cv.at.z += math.Sin(g.Bob) * 0.018
-	cv.mid = float64(cv.H)*0.48 + g.Kick*12
+	cv.sight = float64(cv.H)*0.48 + g.Kick*12
+	cv.mid = cv.sight + g.Tilt*cv.focal
 	cv.fx, cv.fy = g.facing()
-	if g.Mode == Title { // drift around the hall
+	if g.Mode == Title {
+		cv.mid = cv.sight
+		// drift around the hall
 		a := g.Time * 0.12
 		cv.at = vec{16.5 + math.Cos(a)*0.9, 6.4 + math.Sin(a)*1.2, 0.8}
 		cv.fx, cv.fy = math.Cos(a*1.3+2), math.Sin(a*1.3+2)
@@ -69,7 +73,7 @@ func (cv *Canvas) Draw(g *Game) {
 	cv.weapon(g)
 	cv.sensor(g)
 	if g.Mode == Playing {
-		cx, cy := cv.W/2, int(cv.mid)
+		cx, cy := cv.W/2, int(cv.sight)
 		sight := Color{160, 255, 200}
 		if e := g.inSights(30); e != nil {
 			sight = colRed

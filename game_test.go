@@ -975,3 +975,58 @@ func TestStickMouseAndTap(t *testing.T) {
 		}
 	}
 }
+
+func TestViewTiltsToTheTarget(t *testing.T) {
+	cv := &Canvas{}
+	cv.Resize(100, 56)
+	off := func(g *Game, e *Enemy) float64 { // rows from the sights to the target
+		g.Kick = 0
+		cv.Draw(g)
+		d, _ := cv.toView(e.middle())
+		return math.Abs(cv.mid - (e.middle().z-cv.at.z)*cv.focal/d - cv.sight)
+	}
+	for name, k := range map[string]*Kind{"skitter": skitter, "lantern": lantern, "warden": warden} {
+		for _, far := range []float64{1.5, 3, 5} {
+			g := onDeck5(11, 23.5, east)
+			g.Bob = 0
+			e := sleeper(g, k, 11+far, 23.5)
+			e.Rest = 1e9
+			g.Shield = 1e9
+			for i := 0; i < 60; i++ {
+				e.At.x, e.At.y = 11+far, 23.5
+				g.Tick(1.0 / tickRate)
+			}
+			if r := off(g, e); r > 2 {
+				t.Errorf("%s at %.1f is %.1f rows from the sights", name, far, r)
+			}
+			if g.Angle != east {
+				t.Errorf("%s turned us sideways", name)
+			}
+		}
+	}
+	g := onDeck5(11, 23.5, east)
+	e := sleeper(g, skitter, 11.4, 23.5)
+	for i := 0; i < 60; i++ {
+		was := g.Tilt
+		if g.tilt(1.0 / tickRate); math.Abs(g.Tilt-was) > 0.04 {
+			t.Fatal("the view jumped")
+		}
+	}
+	if g.Tilt < -tiltMost || g.Tilt > -0.2 {
+		t.Errorf("a skitter at our feet tilted us %.2f", g.Tilt)
+	}
+	e.Dead, e.At.y = 1, 20
+	down := g.Tilt
+	for i := 0; i < 15; i++ { // a quarter of a second without a target
+		g.tilt(1.0 / tickRate)
+	}
+	if g.Tilt != down {
+		t.Error("the view should wait before it levels")
+	}
+	for i := 0; i < 150; i++ {
+		g.tilt(1.0 / tickRate)
+	}
+	if math.Abs(g.Tilt) > 0.01 {
+		t.Errorf("still tilted %.3f", g.Tilt)
+	}
+}

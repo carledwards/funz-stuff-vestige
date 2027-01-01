@@ -245,6 +245,8 @@ func draw(s tcell.Screen, cv *Canvas, g *Game) {
 		s.Show()
 		return
 	}
+	frame.begin(s)
+	s = &frame
 	w, h := min(sw, maxCols), min(sh, maxLines)
 	ox, oy := (sw-w)/2, (sh-h)/2
 	hud := tcell.StyleDefault.Background(tcell.NewRGBColor(16, 20, 32)).Foreground(tcell.NewRGBColor(225, 232, 240))
